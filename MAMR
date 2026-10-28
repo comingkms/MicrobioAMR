@@ -290,7 +290,7 @@ def create_dataset(
     chimera_mask = chimera_multi_ref | chimera_softclip
     deleted_chimera = kept.loc[chimera_mask].copy()
     deleted_chimera["reason"] = "chimera_softclip"
-    deleted_chimera.loc[chimera_multi_ref.loc[deleted_chimera.index], "reason"] = "chimera_multi_ref"
+    deleted_chimera.loc[chimera_multi_ref.loc[deleted_chimera.index], "reason"] = "multi_ref_ambiguous"
     kept = kept.loc[~chimera_mask].copy()
 
     # 3) Low quality
