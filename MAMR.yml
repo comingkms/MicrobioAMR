@@ -19,6 +19,7 @@ dependencies:
   - pysam
   - kneed
   - scikit-learn
+  - statsmodels
 
   # Testing
   - pytest
