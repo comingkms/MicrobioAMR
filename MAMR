@@ -854,7 +854,7 @@ def filter_cor_features(
     genus_t,
     amr_df_t,
     amr_family_t,
-    min_prevalence=0.60,
+    min_prevalence=0.50,
     min_genus_abundance=0.001,
 ):
     """Pre-filter features using proportion of samples and mean genus relative abundance.
