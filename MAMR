@@ -781,6 +781,14 @@ def COR(args):
     amr_family = amr_family.drop(columns=["class", "mechanism"])
     amr_df_t = amr_df.T
     amr_family_t = amr_family.T
+
+    genus_t, amr_df_t, amr_family_t = filter_cor_features(
+    genus_t,
+    amr_df_t,
+    amr_family_t,
+    min_prevalence=0.50,
+    min_genus_abundance=0.001
+    )
     # Read AMR group abundance file
     #amr_group_file = os.path.join(Cor_output_dir, 'AMR_group_combined_rel-abundance.csv')
     #amr_group_df = pd.read_csv(amr_group_file, sep="\t", index_col=0, header=0)
@@ -803,8 +811,8 @@ def COR(args):
     cor_p_filtered_genus_gene_sp = filter_correlation(cor_p_genus_gene_sp, amr_df_t.columns, genus_t.columns)
     cor_p_filtered_genus_family_pe = filter_correlation(cor_p_genus_family_pe, amr_family_t.columns, genus_t.columns)
     cor_p_filtered_genus_family_sp = filter_correlation(cor_p_genus_family_sp, amr_family_t.columns, genus_t.columns)
-    cor_combined_genus_gene = cor_p_filtered_genus_gene_pe.merge(cor_p_filtered_genus_gene_sp, on=['gene', 'organism'])
-    cor_combined_genus_family = cor_p_filtered_genus_family_pe.merge(cor_p_filtered_genus_family_sp, on=['gene', 'organism'])
+    cor_combined_genus_gene = cor_p_filtered_genus_gene_pe.merge(cor_p_filtered_genus_gene_sp, on=['gene', 'organism'], suffixes=('_pearson', '_spearman'))
+    cor_combined_genus_family = cor_p_filtered_genus_family_pe.merge(cor_p_filtered_genus_family_sp, on=['gene', 'organism'], suffixes=('_pearson', '_spearman'))
 
     #read annotation file for prevalence info
     pre_df_full = pd.read_csv(args.anno_file)
@@ -842,6 +850,82 @@ def COR(args):
     #save_correlation_to_csv(cor_p_filtered_genus_group, 'correlation_genus_group.csv')
     # save_correlation_to_csv(cor_p_filtered_spp_group, 'correlation_species_group.csv')
     logging.info(colored("Completed:correlation analysis", 'green'))
+def filter_cor_features(
+    genus_t,
+    amr_df_t,
+    amr_family_t,
+    min_prevalence=0.60,
+    min_genus_abundance=0.001,
+):
+    """Pre-filter features using proportion of samples and mean genus relative abundance.
+
+    A feature is present when its abundance is > 0. At n=6, 0.60 requires
+    presence in at least four samples. Abundance cutoff 0.001 equals 0.1%.
+    """
+    if not 0 < min_prevalence <= 1:
+        raise ValueError("min_prevalence must be a fraction in (0, 1].")
+    if not 0 <= min_genus_abundance <= 1:
+        raise ValueError("min_genus_abundance must be a fraction in [0, 1].")
+
+    common_samples = genus_t.index[
+        genus_t.index.isin(amr_df_t.index) &
+        genus_t.index.isin(amr_family_t.index)
+    ]
+    if len(common_samples) < 3:
+        raise ValueError(
+            f"Only {len(common_samples)} shared samples found; "
+            "at least three are required to compute correlations."
+        )
+
+    genus_t = genus_t.loc[common_samples].apply(pd.to_numeric, errors="coerce").fillna(0)
+    amr_df_t = amr_df_t.loc[common_samples].apply(pd.to_numeric, errors="coerce").fillna(0)
+    amr_family_t = amr_family_t.loc[common_samples].apply(pd.to_numeric, errors="coerce").fillna(0)
+
+    for name, frame in (("genus", genus_t), ("ARG gene", amr_df_t), ("ARG family", amr_family_t)):
+        if (frame < 0).any().any():
+            raise ValueError(f"Negative abundance values found in {name} matrix.")
+
+    # Prevalence = proportion of shared samples with positive abundance.
+    genus_prev = genus_t.gt(0).mean(axis=0)
+    gene_prev = amr_df_t.gt(0).mean(axis=0)
+    family_prev = amr_family_t.gt(0).mean(axis=0)
+
+    # Use all original genera as the denominator (before filtering).
+    genus_totals = genus_t.sum(axis=1)
+    if (genus_totals <= 0).any():
+        bad = genus_totals[genus_totals <= 0].index.tolist()
+        raise ValueError(f"Samples with zero total genus abundance: {bad}")
+    genus_relative = genus_t.div(genus_totals, axis=0)
+    genus_mean_relative = genus_relative.mean(axis=0)
+
+    genus_keep = (genus_prev >= min_prevalence) & (genus_mean_relative >= min_genus_abundance)
+    gene_keep = gene_prev >= min_prevalence
+    family_keep = family_prev >= min_prevalence
+
+    genus_filtered = genus_t.loc[:, genus_keep].copy()
+    gene_filtered = amr_df_t.loc[:, gene_keep].copy()
+    family_filtered = amr_family_t.loc[:, family_keep].copy()
+
+    # Constant columns cannot be correlated; remove them before testing.
+    genus_filtered = genus_filtered.loc[:, genus_filtered.nunique(dropna=False) > 1]
+    gene_filtered = gene_filtered.loc[:, gene_filtered.nunique(dropna=False) > 1]
+    family_filtered = family_filtered.loc[:, family_filtered.nunique(dropna=False) > 1]
+
+    #print("\n===== COR FEATURE FILTERING =====")
+    #print(f"Shared samples: {len(common_samples)}")
+    #print(f"Minimum prevalence: {min_prevalence:.0%}")
+    #print(f"Minimum mean genus relative abundance: {min_genus_abundance:.2%}")
+    #print(f"Genera: {genus_t.shape[1]} -> {genus_filtered.shape[1]}")
+    #print(f"ARG genes: {amr_df_t.shape[1]} -> {gene_filtered.shape[1]}")
+    #print(f"ARG families: {amr_family_t.shape[1]} -> {family_filtered.shape[1]}")
+    #print("=================================\n")
+
+    if genus_filtered.shape[1] == 0:
+        raise ValueError("No variable genera remain after prevalence/abundance filtering.")
+    if gene_filtered.shape[1] == 0 and family_filtered.shape[1] == 0:
+        raise ValueError("No variable ARG genes or families remain after prevalence filtering.")
+
+    return genus_filtered, gene_filtered, family_filtered
 
 def merge_abundance_with_amr(abundance_df, amr_df):
     return pd.merge(abundance_df, amr_df, left_index=True, right_index=True)
@@ -881,17 +965,44 @@ def flatten_corr_matrix(cormat, pmat):
     }
     return pd.DataFrame(data)  # return a data frame data frame
 
-def filter_correlation(cor_p, amr_columns, abundance_columns):
-    cor_p_1 = cor_p[~cor_p.organism.isin(amr_columns)]
-    cor_p_2 = cor_p_1[~cor_p_1.gene.isin(abundance_columns)]
-    return cor_p_2[(cor_p_2.cor >= 0.7) & (cor_p_2.p < 0.05)]
+def filter_correlation(cor_p, amr_columns, abundance_columns,
+                       cor_threshold=0.7, fdr_threshold=0.4):
+
+    # Keep only bacterial genus–ARG correlations
+    cor_p_1 = cor_p[~cor_p["organism"].isin(amr_columns)]
+    cor_p_2 = cor_p_1[
+        ~cor_p_1["gene"].isin(abundance_columns)
+    ].copy()
+
+    # Initialize FDR-adjusted p-values
+    cor_p_2["q"] = np.nan
+
+    # Include ALL valid genus–ARG tests in BH correction
+    valid = np.isfinite(cor_p_2["p"])
+
+    if valid.any():
+        _, adjusted_p, _, _ = multipletests(
+            cor_p_2.loc[valid, "p"],
+            alpha=fdr_threshold,
+            method="fdr_bh"
+        )
+
+        cor_p_2.loc[valid, "q"] = adjusted_p
+
+    # Select associations based on correlation and adjusted p-value
+    filtered = cor_p_2[
+        (cor_p_2["cor"] >= cor_threshold) &
+        (cor_p_2["q"] < fdr_threshold)
+    ].copy()
+
+    return filtered
 
 def save_correlation_to_csv(df, filename):
     df.to_csv(filename, sep='\t', index=True)
 
 # Define command-line argument parser
 def create_parser():
-    __version__ = "0.9.10"
+    __version__ = "0.9.11"
     parser = argparse.ArgumentParser(description='An Integrated Pipeline for Microbiome and Resistome Analysise')
     parser.add_argument('-v', '--version',action='version', version='%(prog)s v' + __version__)
     subparsers = parser.add_subparsers(dest="subparser_name", help='sub-commands')
