@@ -21,7 +21,7 @@ import pstats
 from scipy.stats import nbinom
 from kneed import KneeLocator
 from sklearn.mixture import GaussianMixture
-
+from statsmodels.stats.multitest import multipletests
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 # Check if required tools are installed
