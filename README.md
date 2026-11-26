@@ -11,7 +11,9 @@ MicrobiotAMR (MAMR) is a Python script that facilitates the analysis of amplicon
 + [Installation](#Installation)
 + [Test](#Test)
 + [Usage](#Usage)
-+ [Output](#Output) 
++ [Output](#Output)
+https://github.com/user-attachments/assets/2fae5e50-928c-4df2-a52e-fdedd4cd0044
+
 + [Reference](#Reference)  
 
 
@@ -251,6 +253,13 @@ OUTPUT_DIR/
 
 ```
 MAMR correlation results are saved in the `corelation_xxx.csv' files. The rest of the files in this output folder are copied from the output folders of modules 1 and 2.
+
+## Video
+Installation, testing and running
+
+
+https://github.com/user-attachments/assets/fb8dc701-5544-455d-92ae-194d1483b7aa
+
 
 ## Reference
 1. Curry KD, Wang Q, Nute MG, Tyshaieva A, Reeves E, Soriano S, Wu Q, Graeber E, Finzer P, Mendling W, Savidge T, Villapol S, Dilthey A, Treangen TJ. Emu: species-level microbial community profiling of full-length 16S rRNA Oxford Nanopore sequencing data. Nat Methods. 2022 Jul;19(7):845-853. doi: 10.1038/s41592-022-01520-4. Epub 2022 Jun 30. PMID: 35773532; PMCID: PMC9939874.
