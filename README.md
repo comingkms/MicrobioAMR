@@ -247,8 +247,8 @@ Module 3: COR
 
 ```
 OUTPUT_DIR/
-├── correlation_genus.csv
-├── correlation_species.csv
+├── correlation_genus_family.csv
+├── correlation_genus_gene.csv
 ├── ...
 
 ```
