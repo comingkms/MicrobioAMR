@@ -221,7 +221,7 @@ Module 1: AMR
 OUTPUT_DIR/
 ├── Resistomes/
     ├── AMR_gene_combined.csv
-    ├── temp_output/
+├── temp_output/
 ```
 MAMR combined outputs are stored in the `AMR_conbined.****.csv` files. 
 
