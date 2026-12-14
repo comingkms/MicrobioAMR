@@ -12,8 +12,6 @@ MicrobiotAMR (MAMR) is a Python script that facilitates the analysis of amplicon
 + [Test](#Test)
 + [Usage](#Usage)
 + [Output](#Output)
-https://github.com/user-attachments/assets/2fae5e50-928c-4df2-a52e-fdedd4cd0044
-
 + [Reference](#Reference)  
 
 
